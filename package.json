@@ -1,0 +1,42 @@
+{
+  "name": "openfox-supervisor",
+  "version": "0.1.0",
+  "description": "Multi-project Supervisor agent: consolidates session/agent state, detects contradictions, blockers and file conflicts, queues escalations and proposes agent messages.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "files": [
+    "dist",
+    "README.md",
+    "AGENTS.md"
+  ],
+  "openfox": {
+    "apiVersion": 2,
+    "displayName": "Supervisor",
+    "description": "Multi-project supervisor: board of every session and sub-agent, contradiction/blocker/file-conflict detection, escalation queue, draft-only agent dispatches and a supervisor chat.",
+    "entry": "./dist/index.js",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2 4 6v6c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6l-8-4Z\"/><path d=\"m9 12 2 2 4-4\"/></svg>",
+    "capabilities": [
+      "settings",
+      "ui",
+      "rpc",
+      "hooks",
+      "notifications"
+    ],
+    "timeoutMs": 60000
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "tsup": "^8.4.0",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.0"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+*.key
+credentials.json
+credentials.key
+settings.json
+.env
+supervisor-audit.db*
