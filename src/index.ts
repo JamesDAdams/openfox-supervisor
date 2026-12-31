@@ -27,6 +27,7 @@ export * from './audit.js'
 export * from './supervisor.js'
 
 const HOOK_EVENTS = [
+  'workflow.execution.changed',
   'turn.completed',
   'message.created',
   'tool.completed',

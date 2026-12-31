@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { buildBoard } from './board.js'
-import { buildCompactBoard, capPrompt } from './compact.js'
+import { buildCompactBoard, fitPrompt } from './compact.js'
 import { redact } from './redactor.js'
 import { parseSettings, type SupervisorSettings } from './settings.js'
 import {
@@ -295,14 +295,10 @@ export class SupervisorService {
   private buildUserPrompt(board: BoardState, settings: SupervisorSettings, message: string): string {
     const compact = buildCompactBoard(board)
     const workdirs = settings.maskWorkdirPaths ? board.projects.map((p) => p.workdir) : []
-    const safeBoard = redact(JSON.stringify(compact), { workdirs })
-    const safeMessage = redact(message, { workdirs })
-    const raw = [
-      `<board>${safeBoard}</board>`,
-      `<user_message>${safeMessage}</user_message>`,
-      CHAT_GUIDANCE,
-    ].join('\n')
-    return capPrompt(raw, settings.maxPromptChars)
+    const safeBoard = JSON.parse(JSON.stringify(compact, (_, value) =>
+      typeof value === 'string' ? redact(value, { workdirs }) : value,
+    )) as typeof compact
+    return fitPrompt(safeBoard, redact(message, { workdirs }), CHAT_GUIDANCE, settings.maxPromptChars)
   }
 
   async chat(rawMessage: string): Promise<ChatResult | ChatFailure> {
