@@ -82,3 +82,56 @@ export function capPrompt(text: string, maxChars: number): string {
   if (text.length <= maxChars) return text
   return `${text.slice(0, Math.max(0, maxChars - 40))}\n…[truncated to fit the supervisor budget]`
 }
+
+// Preserve complete records and user intent when the board exceeds the model budget.
+export function fitPrompt(board: CompactBoard, message: string, guidance: string, max: number): string {
+  const wrap = (json: string, user: string) =>
+    `<board>${json}</board>\n<user_message>${user}</user_message>\n${guidance}`
+  const budget = Math.floor(max) - wrap('', '').length
+  if (budget < 2) throw new RangeError('Supervisor prompt budget too small')
+  const rows = board.projects.flatMap(p => p.agents.map(a => ({p, a})))
+  const omitted = { agents: rows.length, findings: board.findings.length, escalations: board.escalations.length }
+  const out: CompactBoard & { omitted: typeof omitted } = {
+    generatedAt: board.generatedAt, counts: board.counts, projects: [], findings: [], escalations: [], omitted,
+  }
+  const min = JSON.stringify({omitted})
+  const base = JSON.stringify(out)
+  const reserve = base.length <= budget / 2 ? base : min
+  if (reserve.length > budget) throw new RangeError('Supervisor prompt budget too small')
+  const user = clip(message, budget - reserve.length).replace(/[\uD800-\uDBFF]…$/u, '…')
+  const room = budget - user.length
+  if (base.length > room) return wrap(min, user)
+  const weight = {danger: 3, warning: 2, info: 1} as Record<string, number>
+  const findings = [...board.findings].sort((a,b) => (weight[b.severity] ?? 0) - (weight[a.severity] ?? 0))
+  const affected = new Set([...board.escalations.map(e => e.sessionId), ...findings.flatMap(f => f.sessionIds)])
+  const score = ({a}: (typeof rows)[number]) =>
+    (affected.has(a.sessionId) ? 4 : 0) + (a.waiting ? 2 : 0) + (a.running ? 1 : 0)
+  const fits = () => JSON.stringify(out).length <= room
+  for (let i = 0; i < Math.max(board.escalations.length, findings.length); i++) {
+    const e = board.escalations[i], f = findings[i]
+    if (e) {
+      out.escalations.push(e)
+      if (fits()) omitted.escalations--
+      else out.escalations.pop()
+    }
+    if (f) {
+      out.findings.push(f)
+      if (fits()) omitted.findings--
+      else out.findings.pop()
+    }
+  }
+  for (const {p,a} of rows.sort((a,b) => score(b) - score(a) || a.a.idleMinutes - b.a.idleMinutes)) {
+    let group = out.projects.find(g => g.projectId === p.projectId)
+    if (!group) {
+      group = {...p, agents: []}
+      out.projects.push(group)
+    }
+    group.agents.push(a)
+    if (fits()) omitted.agents--
+    else {
+      group.agents.pop()
+      if (!group.agents.length) out.projects.pop()
+    }
+  }
+  return wrap(JSON.stringify(out), user)
+}
